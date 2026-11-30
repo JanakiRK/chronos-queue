@@ -1,3 +1,4 @@
+import json
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from database import get_db_connection
@@ -38,10 +39,9 @@ def check_redis():
 @app.post("/tasks")
 def create_task(task: TaskCreate):
     try:
-        # For now, let's save the task to Redis queue and return a success message
         r = get_redis_client()
-        # We'll push the task name into a Redis list called "task_queue"
-        r.rpush("task_queue", task.task_name)
+        task_data = json.dumps({"task_name": task.task_name, "payload": task.payload})
+        r.rpush("task_queue", task_data)
         return {"status": "queued", "task_name": task.task_name, "payload": task.payload}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
