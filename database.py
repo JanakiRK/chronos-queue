@@ -2,7 +2,6 @@ import os
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
-# Connection details matching your docker-compose.yml
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_NAME = os.getenv("DB_NAME", "chronos")
 DB_USER = os.getenv("DB_USER", "chronos_user")
@@ -11,7 +10,7 @@ DB_PORT = os.getenv("DB_PORT", "5432")
 
 def get_db_connection():
     """Establishes a connection to PostgreSQL and returns a connection object."""
-    conn = psycopg2.connect(
+    return psycopg2.connect(
         host=DB_HOST,
         database=DB_NAME,
         user=DB_USER,
@@ -19,4 +18,21 @@ def get_db_connection():
         port=DB_PORT,
         cursor_factory=RealDictCursor
     )
-    return conn
+
+def init_db():
+    """Creates the tasks table if it does not already exist."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS tasks (
+            id VARCHAR(36) PRIMARY KEY,
+            task_name VARCHAR(255) NOT NULL,
+            payload JSONB DEFAULT '{}',
+            status VARCHAR(50) NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    conn.commit()
+    cursor.close()
+    conn.close()

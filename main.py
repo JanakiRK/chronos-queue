@@ -1,10 +1,17 @@
 import json
+import uuid
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from database import get_db_connection
+from database import get_db_connection, init_db
 from redis_client import get_redis_client
 
-app = FastAPI(title="Chronos Task Queue", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+app = FastAPI(title="Chronos Task Queue", version="0.1.0", lifespan=lifespan)
 
 class TaskCreate(BaseModel):
     task_name: str
@@ -38,10 +45,39 @@ def check_redis():
 
 @app.post("/tasks")
 def create_task(task: TaskCreate):
+    task_id = str(uuid.uuid4())
     try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO tasks (id, task_name, payload, status) VALUES (%s, %s, %s, %s)",
+            (task_id, task.task_name, json.dumps(task.payload), "QUEUED")
+        )
+        conn.commit()
+        cursor.close()
+        conn.close()
+
         r = get_redis_client()
-        task_data = json.dumps({"task_name": task.task_name, "payload": task.payload})
+        task_data = json.dumps({"task_id": task_id, "task_name": task.task_name, "payload": task.payload})
         r.rpush("task_queue", task_data)
-        return {"status": "queued", "task_name": task.task_name, "payload": task.payload}
+
+        return {"task_id": task_id, "status": "QUEUED", "task_name": task.task_name}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/tasks/{task_id}")
+def get_task_status(task_id: str):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, task_name, payload, status, created_at, updated_at FROM tasks WHERE id = %s", (task_id,))
+        row = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        if not row:
+            raise HTTPException(status_code=404, detail="Task not found")
+        return row
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
