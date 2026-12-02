@@ -1,6 +1,8 @@
-# Chronos — Distributed Task Queue & Scheduler
+# Chronos Task Queue
 
-A high-throughput, fault-tolerant distributed task queue built with Java 25, Spring Boot, Redis, and PostgreSQL.
+A distributed background task queue built with Python, FastAPI, Redis, and PostgreSQL.
 
-## Overview
-A backend portfolio project designed to showcase scalable systems engineering and concurrency handling.
+## Architecture
+- **Producer (`main.py`)**: FastAPI service accepting task payloads via REST and persisting metadata in PostgreSQL.
+- **Broker (Redis)**: In-memory queue decoupling task submission from execution.
+- **Consumer (`worker.py`)**: Standalone background worker processing jobs and updating lifecycle states (`QUEUED` → `RUNNING` → `COMPLETED` / `FAILED`).
