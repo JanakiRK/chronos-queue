@@ -20,7 +20,7 @@ def get_db_connection():
     )
 
 def init_db():
-    """Creates the tasks table if it does not already exist."""
+    """Creates the tasks table with retry tracking if it does not already exist."""
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("""
@@ -29,6 +29,8 @@ def init_db():
             task_name VARCHAR(255) NOT NULL,
             payload JSONB DEFAULT '{}',
             status VARCHAR(50) NOT NULL,
+            retries INT DEFAULT 0,
+            max_retries INT DEFAULT 3,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
