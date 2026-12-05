@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from database import get_db_connection, init_db
 from redis_client import get_redis_client
+from typing import Optional
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -79,5 +80,29 @@ def get_task_status(task_id: str):
         return row
     except HTTPException:
         raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/tasks")
+def list_tasks(status: Optional[str] = None, limit: int = 50):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        if status:
+            cursor.execute(
+                "SELECT id, task_name, payload, status, retries, max_retries, created_at, updated_at FROM tasks WHERE status = %s ORDER BY created_at DESC LIMIT %s",
+                (status.upper(), limit)
+            )
+        else:
+            cursor.execute(
+                "SELECT id, task_name, payload, status, retries, max_retries, created_at, updated_at FROM tasks ORDER BY created_at DESC LIMIT %s",
+                (limit,)
+            )
+
+        rows = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        return {"tasks": rows}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
